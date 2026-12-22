@@ -92,13 +92,24 @@ export const LINGO = [
   ['Mongkol', 'Headband worn into the ring for the wai kru.'],
 ];
 
-// Gear wall. No prices and no products until they're real.
+// Gear wall. Real products only, each linking to its real page.
+// Prices aren't shown here; the store's page has the live price.
+//
+// `aff` is the affiliate link slot. Leave it '' until the MMA Warehouse
+// affiliate account is approved, then paste the tracked link from their
+// dashboard. The wall uses `aff` when it's filled, else the plain page.
+// Checked Dec 22, 2026 against mmawarehouse.com.
+export const STORE = { name: 'MMA Warehouse', url: 'https://www.mmawarehouse.com/' };
 export const GEAR = [
-  ['Gloves', 'Coming soon'],
-  ['Hand wraps', 'Coming soon'],
-  ['Shin guards', 'Coming soon'],
-  ['Mouthguard', 'Coming soon'],
-  ['Headgear', 'Coming soon'],
-  ['Thai shorts', 'Coming soon'],
-  ['Jump rope', 'Coming soon'],
+  { kind: 'Gloves', name: 'Fairtex BGV1 Muay Thai Gloves', url: 'https://www.mmawarehouse.com/products/fairtex-bgv1-boxing-gloves', aff: '' },
+  { kind: 'Gloves', name: 'YOKKAO \u2018Institution\u2019 Muay Thai Gloves', url: 'https://www.mmawarehouse.com/products/yokkao-institution-boxing-gloves', aff: '' },
+  { kind: 'Hand wraps', name: 'Fairtex HW2 Elastic Cotton Hand Wraps', url: 'https://www.mmawarehouse.com/products/fairtex-hw2-elastic-cotton-hand-wraps', aff: '' },
+  { kind: 'Shin guards', name: 'Fairtex SP5 Muay Thai Shin Guards', url: 'https://www.mmawarehouse.com/products/fairtex-sp5-muay-thai-shin-pads', aff: '' },
+  { kind: 'Mouthguard', name: 'YOKKAO Boxing Mouth Guard', url: 'https://www.mmawarehouse.com/products/yokkao-mouth-guard', aff: '' },
+  { kind: 'Headgear', name: 'Fairtex HG10 Super Sparring Headgear', url: 'https://www.mmawarehouse.com/products/fairtex-hg10-super-sparring-headguard', aff: '' },
+  { kind: 'Thai shorts', name: 'Fairtex Green Fade Slim Cut Muay Thai Shorts', url: 'https://www.mmawarehouse.com/products/fairtex-bs1906-muay-thai-shorts', aff: '' },
+  { kind: 'Jump rope', name: null }, // no checked product yet
 ];
+
+// The house line. Goes first on the wall once it's real.
+export const HOUSE = { name: 'NOBODY', note: 'Our own glove line. Coming.' };

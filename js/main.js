@@ -4,7 +4,8 @@ import { createControls } from './controls.js';
 import { createTrainer } from './trainer.js';
 import { createTimer, fmt, thud } from './timer.js';
 import { logRound, stats, resetProgress } from './progress.js';
-import { LESSONS, SESSIONS, LINGO, GEAR, SLOT } from './data.js';
+import { LESSONS, SESSIONS, LINGO, GEAR, STORE, HOUSE, SLOT } from './data.js';
+import { startAmbience, setSound, soundOn } from './sound.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -93,6 +94,15 @@ function jumpTo(zone, after) {
   }, 230);
 }
 
+// ---------- sound ----------
+const sb = $('sound');
+const drawSound = () => { sb.textContent = soundOn() ? 'Sound on' : 'Sound off'; sb.setAttribute('aria-pressed', String(soundOn())); };
+sb.addEventListener('click', e => { e.stopPropagation(); setSound(!soundOn()); drawSound(); });
+drawSound();
+const kick = () => startAmbience();
+addEventListener('pointerdown', kick, { once: true });
+addEventListener('keydown', kick, { once: true });
+
 // ---------- spot buttons ----------
 $('spots').innerHTML = SPOTS.map(([id, n]) => `<button data-z="${id}">${n}</button>`).join('');
 $('spots').addEventListener('click', e => { const b = e.target.closest('button'); if (b) openZone(b.dataset.z, { walk: true }); });
@@ -173,9 +183,16 @@ const PANELS = {
   school: () => `
     <p>Correct mechanics first. Every lesson plays three ways: full speed, slow motion, and a breakdown that calls out the mechanics on the body.</p>
     ${LESSONS.map(lessonRow).join('')}`,
-  gear: () => `
-    <p>Gear used in the lessons. Nothing\u2019s for sale yet.</p>
-    <div class="grid">${GEAR.map(([n, s]) => `<div class="card"><b>${esc(n)}</b><span class="tag">${esc(s)}</span></div>`).join('')}</div>`,
+  gear: () => {
+    const live = GEAR.some(g => g.aff);
+    return `
+    <p>What we train in. Real gear from fighter brands, sold and shipped by ${esc(STORE.name)}.</p>
+    <div class="card house"><b>${esc(HOUSE.name)}</b><span>${esc(HOUSE.note)}</span></div>
+    <div class="grid">${GEAR.map(g => g.name
+      ? `<a class="card shop" href="${esc(g.aff || g.url)}" target="_blank" rel="${g.aff ? 'sponsored ' : ''}noopener"><span class="kind">${esc(g.kind)}</span><b>${esc(g.name)}</b><span class="go">See it at ${esc(STORE.name)} \u2197</span></a>`
+      : `<div class="card"><span class="kind">${esc(g.kind)}</span><span class="tag">Coming soon</span></div>`).join('')}</div>
+    <p class="fine">Prices and stock are on ${esc(STORE.name)}\u2019s site.${live ? ' Some links earn the gym a small cut, at no extra cost to you.' : ''}</p>`;
+  },
   lingo: () => `
     <p>Fight talk, so you know what people mean in the gym.</p>
     <input type="search" id="lingo-q" placeholder="Search a word" aria-label="Search the lingo">
@@ -329,8 +346,18 @@ if (location.hash && ZONES[location.hash.slice(1)]) setTimeout(() => openZone(lo
 if (renderer) {
   const clock = new THREE.Clock();
   let t = 0;
+  // If the phone can't hold ~45fps, drop render resolution a notch, down to 1x.
+  let frames = 0, slow = 0, dpr = renderer.getPixelRatio();
   renderer.setAnimationLoop(() => {
-    const dt = Math.min(clock.getDelta(), 0.05); t += dt;
+    const raw = clock.getDelta();
+    const dt = Math.min(raw, 0.05); t += dt;
+    if (t > 2 && dpr > 1 && !document.hidden) {
+      frames++; if (raw > 1 / 45) slow++;
+      if (frames === 90) {
+        if (slow > 45) { dpr = Math.max(1, dpr - 0.25); renderer.setPixelRatio(dpr); renderer.setSize(innerWidth, innerHeight); }
+        frames = slow = 0;
+      }
+    }
     controls.update(dt);
     world.update(dt, t);
     trainer.update(dt, t);

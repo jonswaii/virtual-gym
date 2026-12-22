@@ -5,6 +5,7 @@ import * as T from './textures.js';
 import { LESSONS, LINGO } from './data.js';
 
 export const ROOM = { x: 12, z: 9, h: 5.2 };
+const RH_RING = 0.8;
 
 // Where each zone is, where you stand to use it, and what you look at.
 export const ZONES = {
@@ -23,6 +24,7 @@ export function buildWorld(scene, { lowPower }) {
   const colliders = { boxes: [], circles: [] };
   const interactives = [];
   const swingers = [];
+  let flicker = null; // one tired bulb by the chalkboard
   const tag = (mesh, zone, extra = {}) => { mesh.userData.zone = zone; Object.assign(mesh.userData, extra); interactives.push(mesh); return mesh; };
   const box = (minX, minZ, maxX, maxZ) => colliders.boxes.push({ minX, minZ, maxX, maxZ });
   const circle = (x, z, r) => colliders.circles.push({ x, z, r });
@@ -101,13 +103,26 @@ export function buildWorld(scene, { lowPower }) {
     cord.position.set(x, H - 0.55, z); scene.add(cord);
     const shade = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.2, 18, 1, true), new THREE.MeshStandardMaterial({ color: 0x2b3a2e, metalness: 0.5, roughness: 0.5, side: THREE.DoubleSide }));
     shade.position.set(x, H - 1.1, z); scene.add(shade);
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), bulbMat);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), i === 4 ? bulbMat.clone() : bulbMat);
     bulb.position.set(x, H - 1.2, z); scene.add(bulb);
     if (i < (lowPower ? 4 : 7)) {
       const pl = new THREE.PointLight(0xffc98a, 30, 12, 1.7);
       pl.position.set(x, H - 1.3, z); scene.add(pl);
+      if (i === 4) flicker = { light: pl, bulb, base: 30 };
     }
   });
+
+  // hood light over the ring
+  const hood = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.16, 0.5), M.metal);
+  hood.position.set(0, H - 1.0, -1.5); scene.add(hood);
+  const tube = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.04, 0.3), new THREE.MeshBasicMaterial({ color: 0xfff0d8 }));
+  tube.position.set(0, H - 1.09, -1.5); scene.add(tube);
+  [-1, 1].forEach(sx => { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.9), M.black); c.position.set(sx * 0.9, H - 0.5, -1.5); scene.add(c); });
+  if (!lowPower) {
+    const spot = new THREE.SpotLight(0xfff0d8, 60, 9, 0.75, 0.6, 1.6);
+    spot.position.set(0, H - 1.1, -1.5); spot.target.position.set(0, RH_RING, -1.5);
+    scene.add(spot, spot.target);
+  }
 
   // high windows on the left wall, with light shafts
   const winTex = T.windowGlow();
@@ -151,17 +166,39 @@ export function buildWorld(scene, { lowPower }) {
     tag(pad, 'ring');
   });
   const ropeCols = [0xc4161c, 0xf0f0f0, 0x1747a6];
+  const tapeMat = new THREE.MeshStandardMaterial({ color: 0xd9d3c4, roughness: 0.9 });
   [0.42, 0.82, 1.22].forEach((h, ri) => {
     const rm = new THREE.MeshStandardMaterial({ color: ropeCols[ri], roughness: 0.55 });
     for (let s = 0; s < 4; s++) {
       const a = corners[s], b = corners[(s + 1) % 4];
       const A = new THREE.Vector3(a[0] * (half - 0.22), RH + h, a[1] * (half - 0.22));
       const B = new THREE.Vector3(b[0] * (half - 0.22), RH + h, b[1] * (half - 0.22));
-      const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, A.distanceTo(B), 8), rm);
-      rope.position.copy(A).add(B).multiplyScalar(0.5);
-      rope.lookAt(B); rope.rotateX(Math.PI / 2); rope.castShadow = true;
-      ring.add(rope); tag(rope, 'ring');
+      // ropes sag a touch in the middle, like real ones do
+      const mid = A.clone().add(B).multiplyScalar(0.5); mid.y -= 0.045 + ri * 0.008;
+      const curve = new THREE.QuadraticBezierCurve3(A, mid, B);
+      const rope = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.035, 8, false), rm);
+      rope.castShadow = true; ring.add(rope); tag(rope, 'ring');
+      // white tape wraps at the thirds
+      for (const f of [0.33, 0.67]) {
+        const p = curve.getPoint(f), tan = curve.getTangent(f);
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.041, 0.041, 0.09, 10), tapeMat);
+        w.position.copy(p); w.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tan);
+        ring.add(w);
+      }
     }
+  });
+  // towel thrown over the top rope, front side
+  {
+    const towelMat = new THREE.MeshStandardMaterial({ map: T.towel(), roughness: 1, side: THREE.DoubleSide });
+    const tz = half - 0.22, ty = RH + 1.22 - 0.05;
+    [[1, 0.5], [-1, 0.38]].forEach(([side, len]) => {
+      const t = new THREE.Mesh(new THREE.PlaneGeometry(0.34, len), towelMat);
+      t.position.set(-1.3, ty - len / 2 + 0.01, tz + side * 0.04); t.rotation.x = side * 0.12; ring.add(t);
+    });
+  }
+  // water bottles on the apron edge
+  [[-2.7, 0x1747a6], [-2.45, 0xe0e0e0], [2.6, 0xc4161c]].forEach(([x, c]) => {
+    const b = bottle(c); b.position.set(x, RH, half - 0.12); ring.add(b);
   });
   // steps
   const steps = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.4, 0.6), M.darkWood);
@@ -187,6 +224,7 @@ export function buildWorld(scene, { lowPower }) {
     swivel.position.y = topY + 0.38; group.add(swivel);
   };
   const pivotY = H - 0.7;
+  const ductTape = new THREE.MeshStandardMaterial({ color: 0x8c8c8a, metalness: 0.3, roughness: 0.5 });
   bagZ.forEach((z, i) => {
     const pivot = new THREE.Group(); pivot.position.set(-9.4, pivotY, z); scene.add(pivot);
     const bagH = 1.8, bottom = 0.35;
@@ -196,6 +234,11 @@ export function buildWorld(scene, { lowPower }) {
     const capGeo = new THREE.SphereGeometry(0.19, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2);
     const cap = new THREE.Mesh(capGeo, M.black); cap.scale.y = 0.25; cap.position.y = bottom + bagH - pivotY; pivot.add(cap);
     addChains(pivot, bottom + bagH - pivotY + 0.03, 0.19, 0);
+    // old bags get taped up where they split
+    if (i === 0 || i === 2) {
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.194, 0.194, i === 0 ? 0.16 : 0.1, 24, 1, true), ductTape);
+      band.position.y = bottom + (i === 0 ? 0.95 : 1.35) - pivotY; pivot.add(band);
+    }
     tag(bag, 'bags', { bag: pivot });
     swingers.push({ pivot, vx: 0, vz: 0, ax: 0, az: 0, phase: i });
     circle(-9.4, z, 0.4);
@@ -217,6 +260,12 @@ export function buildWorld(scene, { lowPower }) {
     swingers.push({ pivot, vx: 0, vz: 0, ax: 0, az: 0, phase: 9 });
     circle(-9.4, z, 0.45);
   }
+  // floor worn dark where people stand and work the bags
+  const wear = new THREE.MeshBasicMaterial({ map: T.scuff(), transparent: true, depthWrite: false, opacity: 0.7 });
+  [...bagZ, 4.5].forEach(z => {
+    const d = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.9), wear);
+    d.rotation.x = -Math.PI / 2; d.rotation.z = z; d.position.set(-8.6, 0.025, z); scene.add(d);
+  });
   const bagSign = signMesh('BAG ROW', 'workouts', 2.4);
   bagSign.position.set(-ROOM.x + 0.03, 2.75, -1.2); bagSign.rotation.y = Math.PI / 2; scene.add(bagSign);
   tag(bagSign, 'bags');
@@ -248,7 +297,7 @@ export function buildWorld(scene, { lowPower }) {
   // ---------- gear wall ----------
   const peg = new THREE.Mesh(new THREE.PlaneGeometry(5, 2.6), new THREE.MeshStandardMaterial({ map: pegboard(), roughness: 0.9 }));
   peg.position.set(-6.4, 1.75, -ROOM.z + 0.03); scene.add(peg); tag(peg, 'gear');
-  const gearSign = signMesh('GEAR', 'coming soon', 1.8);
+  const gearSign = signMesh('GEAR', 'what we train in', 1.8);
   gearSign.position.set(-6.4, 3.45, -ROOM.z + 0.03); scene.add(gearSign); tag(gearSign, 'gear');
   buildGear(scene, M, tag);
 
@@ -299,6 +348,47 @@ export function buildWorld(scene, { lowPower }) {
     bl.position.y = 0.27; const g = new THREE.Group(); g.rotation.z = b * 2.094; g.add(bl); blades.add(g);
   }
 
+  // gloves left on the bench, a pair of Thai pads, a kick shield, a bucket
+  [[-3.2, 0x9e1510, 0.3], [-2.6, 0x9e1510, -0.4]].forEach(([x, c, r]) => {
+    const g = glove(new THREE.MeshStandardMaterial({ color: c, roughness: 0.45 }));
+    g.rotation.set(Math.PI / 2, 0, r); g.position.set(x, 0.58, ROOM.z - 0.6); scene.add(g);
+  });
+  const padMat = new THREE.MeshStandardMaterial({ color: 0x121212, roughness: 0.6 });
+  const padRed = new THREE.MeshStandardMaterial({ color: 0x8e1410, roughness: 0.6 });
+  [0, 1, 2].forEach(k => {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.1, 0.24), k === 1 ? padRed : padMat);
+    p.position.set(3.55 + k * 0.03, 0.05 + k * 0.1, 1.95); p.rotation.y = 0.4 + k * 0.25; p.castShadow = true; scene.add(p);
+  });
+  circle(3.6, 1.95, 0.35);
+  const shield = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.75, 0.16), padRed);
+  shield.position.set(-11.75, 0.4, -6.9); shield.rotation.set(0, Math.PI / 2, -0.2); shield.castShadow = true; scene.add(shield);
+  circle(-11.6, -6.9, 0.3);
+  const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.15, 0.34, 18, 1, true), new THREE.MeshStandardMaterial({ color: 0x24527a, roughness: 0.6, side: THREE.DoubleSide }));
+  bucket.position.set(-11.4, 0.17, 8.4); scene.add(bucket); circle(-11.4, 8.4, 0.3);
+  const mop = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.4), M.wood);
+  mop.position.set(-11.32, 0.75, 8.35); mop.rotation.z = -0.18; scene.add(mop);
+  // wraps hung up to dry on a line over the bench
+  {
+    const lineA = new THREE.Vector3(-4.6, 2.35, ROOM.z - 0.14), lineB = new THREE.Vector3(-0.9, 2.35, ROOM.z - 0.14);
+    const mid = lineA.clone().add(lineB).multiplyScalar(0.5); mid.y -= 0.08;
+    const lc = new THREE.QuadraticBezierCurve3(lineA, mid, lineB);
+    scene.add(new THREE.Mesh(new THREE.TubeGeometry(lc, 16, 0.005, 4, false), M.black));
+    const cols = [0x9e1510, 0x161616, 0xe6e1d6, 0x1747a6, 0x161616, 0x9e1510];
+    cols.forEach((c, k) => {
+      const f = 0.1 + k * 0.155, p = lc.getPoint(f);
+      const w = new THREE.Mesh(new THREE.PlaneGeometry(0.065, 0.85), new THREE.MeshStandardMaterial({ color: c, roughness: 1, side: THREE.DoubleSide }));
+      w.position.set(p.x, p.y - 0.42, p.z); w.rotation.z = (k % 2 ? 1 : -1) * 0.04; scene.add(w);
+    });
+  }
+  // tape marks on the mats for footwork
+  const tapeLine = new THREE.MeshBasicMaterial({ color: 0xd9d3c4, transparent: true, opacity: 0.55 });
+  [[-4.8, 5.0], [-3.6, 5.0], [-2.4, 5.0]].forEach(([x, z]) => {
+    [0.78, -0.78].forEach(r => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.05), tapeLine);
+      m.rotation.x = -Math.PI / 2; m.rotation.z = r; m.position.set(x, 0.02, z); scene.add(m);
+    });
+  });
+
   // chalk dust in the air
   const dustN = lowPower ? 350 : 800;
   const dg = new THREE.BufferGeometry();
@@ -310,6 +400,13 @@ export function buildWorld(scene, { lowPower }) {
 
   function update(dt, t) {
     blades.rotation.z += dt * 9;
+    if (flicker) {
+      // mostly steady, now and then it stutters
+      const n = Math.sin(t * 13.1) * Math.sin(t * 7.3 + 1) * Math.sin(t * 0.9);
+      const k = n > 0.55 ? 0.35 + Math.random() * 0.4 : 1;
+      flicker.light.intensity = flicker.base * k;
+      flicker.bulb.material.color.setRGB(k, k * 0.85, k * 0.63);
+    }
     const p = dg.attributes.position.array;
     for (let i = 0; i < dustN; i++) {
       p[i * 3] += Math.sin(t * 0.2 + i) * 0.0015;
@@ -368,14 +465,6 @@ function buildGear(scene, M, tag) {
   const blk = new THREE.MeshStandardMaterial({ color: 0x161616, roughness: 0.45 });
   const white = new THREE.MeshStandardMaterial({ color: 0xe6e1d6, roughness: 0.7 });
   const add = (mesh, x, y) => { mesh.position.set(x, y, z); mesh.castShadow = true; scene.add(mesh); tag(mesh, 'gear'); };
-  // gloves
-  const glove = (mat) => {
-    const g = new THREE.Group();
-    const fist = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 12), mat); fist.scale.set(1, 1.15, 0.85); g.add(fist);
-    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.11, 0.18, 14), mat); cuff.position.y = -0.22; g.add(cuff);
-    const strap = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.112, 0.05, 14), white); strap.position.y = -0.2; g.add(strap);
-    return g;
-  };
   [[-8.3, red], [-7.9, red], [-7.3, blk], [-6.9, blk]].forEach(([x, m]) => {
     const g = glove(m); g.position.set(x, 2.35, z); g.traverse(o => { if (o.isMesh) { o.castShadow = true; tag(o, 'gear'); } }); scene.add(g);
   });
@@ -384,6 +473,9 @@ function buildGear(scene, M, tag) {
     const s = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.1, 0.62, 14, 1, true, 0, Math.PI), new THREE.MeshStandardMaterial({ color: 0x1d1d1d, roughness: 0.5, side: THREE.DoubleSide }));
     s.rotation.y = Math.PI; add(s, x, 2.25);
   });
+  // NOBODY, the house glove line, gets its own spot when it lands
+  const nb = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.32), new THREE.MeshStandardMaterial({ map: T.sign('NOBODY', 'coming', '#0d0d0d', '#efe7d6', '#d8261b'), roughness: 0.8 }));
+  nb.position.set(-4.4, 1.35, z + 0.01); scene.add(nb); tag(nb, 'gear');
   // headgear
   const hg = new THREE.Mesh(new THREE.SphereGeometry(0.2, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), red);
   hg.rotation.x = -0.3; add(hg, -4.6, 2.3);
@@ -403,4 +495,24 @@ function buildGear(scene, M, tag) {
   // shelf + mouthguards
   const shelf = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.05, 0.3), M.wood); shelf.position.set(-6.4, 0.75, -8.8); scene.add(shelf);
   [-8.2, -7.9].forEach(x => { const mg = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.02, 6, 12, Math.PI), white); mg.rotation.x = -Math.PI / 2; mg.position.set(x, 0.8, -8.75); scene.add(mg); tag(mg, 'gear'); });
+}
+
+function glove(mat) {
+  const white = new THREE.MeshStandardMaterial({ color: 0xe6e1d6, roughness: 0.7 });
+  const g = new THREE.Group();
+  const fist = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 12), mat); fist.scale.set(1, 1.15, 0.85); g.add(fist);
+  const thumb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), mat); thumb.position.set(0.12, -0.02, 0.05); thumb.scale.set(1, 1.6, 1); g.add(thumb);
+  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.11, 0.18, 14), mat); cuff.position.y = -0.22; g.add(cuff);
+  const strap = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.112, 0.05, 14), white); strap.position.y = -0.2; g.add(strap);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  return g;
+}
+
+function bottle(color) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.2, 12), new THREE.MeshStandardMaterial({ color, roughness: 0.35, transparent: true, opacity: 0.85 }));
+  body.position.y = 0.1; g.add(body);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.03, 0.04, 10), new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.5 }));
+  cap.position.y = 0.22; g.add(cap);
+  return g;
 }

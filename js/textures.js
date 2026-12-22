@@ -286,3 +286,24 @@ export function beamGradient() {
   g.fillStyle = gr; g.fillRect(0, 0, 64, 256);
   return tex(c);
 }
+
+// Striped gym towel, a bit grubby.
+export function towel() {
+  const [c, g] = canvas(128, 256);
+  g.fillStyle = '#e9e4d8'; g.fillRect(0, 0, 128, 256);
+  g.fillStyle = '#9e1510'; g.fillRect(0, 22, 128, 10); g.fillRect(0, 224, 128, 10);
+  grime(g, 128, 256, 18, 'rgba(90,70,50,0.12)', 40);
+  return tex(c);
+}
+
+// Dark worn patch for the floor where people work.
+export function scuff() {
+  const [c, g] = canvas(256, 256);
+  for (let i = 0; i < 26; i++) {
+    const x = 128 + (Math.random() - 0.5) * 120, y = 128 + (Math.random() - 0.5) * 120, r = 30 + Math.random() * 60;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, 'rgba(10,7,5,0.16)'); gr.addColorStop(1, 'rgba(10,7,5,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+  }
+  return tex(c);
+}

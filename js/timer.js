@@ -1,6 +1,6 @@
 // Round timer with a bell, a 10-second clap, and rest periods.
 let ctx = null;
-function audio() {
+export function audio() {
   if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { ctx = null; } }
   if (ctx && ctx.state === 'suspended') ctx.resume();
   return ctx;
