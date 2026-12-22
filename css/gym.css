@@ -121,7 +121,7 @@ body.touch #lessonbar{bottom:calc(env(safe-area-inset-bottom,0px) + 160px)}
 #fade{position:fixed;inset:0;background:#120d0a;opacity:0;pointer-events:none;transition:opacity .22s;z-index:7}
 #fade.on{opacity:1}
 
-#nogl{position:fixed;inset:0;z-index:4;overflow:auto;padding:40px 20px;
+#nogl{position:fixed;inset:0;z-index:4;overflow:auto;padding:calc(env(safe-area-inset-top,0px) + 80px) 20px 40px;
   background:repeating-linear-gradient(0deg,#5a2f22 0 26px,#3a2219 26px 30px),#5a2f22}
 #nogl h1{font:400 44px/1 var(--head);margin:0 0 12px}
 #nogl p{max-width:36em}
@@ -129,3 +129,4 @@ body.touch #lessonbar{bottom:calc(env(safe-area-inset-bottom,0px) + 160px)}
 #nogl-spots button{min-height:44px;padding:0 16px;border:0;border-radius:10px;background:rgba(10,8,6,.8);font-weight:700}
 
 @media (prefers-reduced-motion:reduce){#fade,#hint{transition:none}}
+body.nogl #spots,body.nogl #hint,body.nogl #crosshair,body.nogl #stick{display:none!important}

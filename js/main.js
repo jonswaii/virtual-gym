@@ -309,6 +309,7 @@ function drawCallouts() {
 
 // ---------- no WebGL fallback ----------
 function showNoGL() {
+  document.body.classList.add('nogl');
   $('nogl').hidden = false;
   $('nogl-spots').innerHTML = SPOTS.map(([id, n]) => `<button data-z="${id}">${n}</button>`).join('');
   $('nogl-spots').onclick = e => { const b = e.target.closest('button'); if (b) openPanel(b.dataset.z); };

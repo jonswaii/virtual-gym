@@ -77,6 +77,8 @@ export function createTrainer(scene, spot) {
       mixer = new THREE.AnimationMixer(got.object);
       action = mixer.clipAction(clip);
       action.play();
+      mixer.update(0);
+      got.ground?.();
     }
     mode = newMode;
     action.paused = false;
@@ -138,7 +140,7 @@ export function createTrainer(scene, spot) {
 }
 
 // A raw BVH take shown as a stick figure, scaled to about 1.8 m tall.
-function skeletonFigure(bvh) {
+export function skeletonFigure(bvh) {
   const group = new THREE.Group();
   const holder = new THREE.Group(); group.add(holder);
   const bones = bvh.skeleton.bones;
@@ -163,7 +165,16 @@ function skeletonFigure(bvh) {
       b.add(bar);
     }
   }
-  return { object: group };
+  // Rokoko takes carry absolute hip height, so stand the figure on the floor
+  // after the first frame is applied, not from the rest pose.
+  const ground = () => {
+    group.updateMatrixWorld(true);
+    const inv = new THREE.Matrix4().copy(group.matrixWorld).invert();
+    let minY = Infinity;
+    bones.forEach(b => { minY = Math.min(minY, b.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv).y); });
+    if (isFinite(minY)) holder.position.y -= minY;
+  };
+  return { object: group, ground };
 }
 
 // Grey stand-in: no face, no likeness, guard stance only.
