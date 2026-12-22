@@ -25,7 +25,7 @@ const JOINT_PATTERNS = {
 export function createTrainer(scene, spot) {
   const root = new THREE.Group();
   root.position.copy(spot);
-  root.rotation.y = Math.PI * 0.78; // face back toward the room
+  root.rotation.y = -0.55; // face whoever stands at the trainer corner
   scene.add(root);
 
   const standIn = buildStandIn();

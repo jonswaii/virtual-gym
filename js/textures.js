@@ -44,7 +44,7 @@ export function brick() {
   for (let row = 0; row * (bh + gap) < 512; row++) {
     const off = row % 2 ? bw / 2 : 0;
     for (let x = -bw; x < 512 + bw; x += bw + gap) {
-      const r = rnd(110, 150), gg = rnd(48, 66), b = rnd(36, 50);
+      const r = rnd(88, 128), gg = rnd(38, 56), b = rnd(30, 44);
       const dark = Math.random() < 0.12 ? 0.7 : 1;
       g.fillStyle = `rgb(${r * dark | 0},${gg * dark | 0},${b * dark | 0})`;
       const bx = x + off, by = row * (bh + gap);
@@ -58,7 +58,7 @@ export function brick() {
   }
   speckle(g, 512, 512, 5000, false);
   speckle(g, 512, 512, 2000, true);
-  grime(g, 512, 512, 18, 'rgba(20,12,8,0.35)', 120);
+  grime(g, 512, 512, 26, 'rgba(18,10,6,0.45)', 130);
   grime(g, 512, 512, 6, 'rgba(230,225,215,0.12)', 90); // old whitewash
   return tex(c);
 }
@@ -78,7 +78,7 @@ export function concrete() {
 export function mat(base = '#1d3d6b', seams = 4) {
   const [c, g] = canvas(512, 512);
   g.fillStyle = base; g.fillRect(0, 0, 512, 512);
-  grime(g, 512, 512, 40, 'rgba(0,0,0,0.28)', 110);       // foot traffic
+  grime(g, 512, 512, 55, 'rgba(0,0,0,0.32)', 120);       // foot traffic
   grime(g, 512, 512, 14, 'rgba(255,255,255,0.07)', 80);   // chalk + sweat salt
   speckle(g, 512, 512, 6000, false);
   speckle(g, 512, 512, 2500, true);
@@ -92,7 +92,7 @@ export function mat(base = '#1d3d6b', seams = 4) {
   for (let i = 0; i < 3; i++) {
     g.save();
     g.translate(rnd(40, 470), rnd(40, 470)); g.rotate(rnd(-0.4, 0.4));
-    g.fillStyle = 'rgba(150,150,150,0.55)'; g.fillRect(-40, -9, 80, 18);
+    g.fillStyle = 'rgba(70,70,72,0.5)'; g.fillRect(-40, -9, 80, 18);
     g.restore();
   }
   return tex(c);
@@ -217,7 +217,8 @@ export function sign(text, sub = '', bg = '#141414', fg = '#efe7d6', accent = '#
   grime(g, 512, 192, 10, 'rgba(255,255,255,0.05)', 80);
   g.fillStyle = accent; g.fillRect(0, 0, 512, 12);
   g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.font = 'bold 72px Impact,"Arial Black",sans-serif';
+  let size = 72;
+  do { g.font = `bold ${size}px Impact,"Arial Black",sans-serif`; size -= 4; } while (g.measureText(text).width > 470 && size > 20);
   g.fillText(text, 256, sub ? 82 : 100);
   if (sub) { g.font = '600 30px system-ui,sans-serif'; g.globalAlpha = 0.75; g.fillText(sub, 256, 150); g.globalAlpha = 1; }
   return tex(c);

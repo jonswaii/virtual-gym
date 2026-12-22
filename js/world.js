@@ -10,7 +10,7 @@ export const ROOM = { x: 12, z: 9, h: 5.2 };
 export const ZONES = {
   bags:    { name: 'Bag Row',          stand: [-6.6, 0.2],  look: [-9.4, 1.4, -0.2] },
   ring:    { name: 'Ring',             stand: [0, 3.4],     look: [0, 1.4, -1.5] },
-  trainer: { name: 'Trainer Corner',   stand: [6.2, -2.4],  look: [8.4, 1.25, -6] },
+  trainer: { name: 'Trainer Corner',   stand: [6.9, -3.4],  look: [8.4, 1.25, -6] },
   school:  { name: 'Technique School', stand: [8.4, 0.9],   look: [11.9, 1.9, 0.9] },
   gear:    { name: 'Gear Wall',        stand: [-6.4, -5.6], look: [-6.4, 1.7, -8.9] },
   lingo:   { name: 'The Lingo',        stand: [9.4, 5.2],   look: [11.9, 1.7, 5.2] },
@@ -28,7 +28,7 @@ export function buildWorld(scene, { lowPower }) {
   const circle = (x, z, r) => colliders.circles.push({ x, z, r });
 
   scene.background = new THREE.Color(0x15100c);
-  scene.fog = new THREE.Fog(0x1c140e, 16, 42);
+  scene.fog = new THREE.Fog(0x1c140e, 12, 38);
 
   const M = {
     brick: new THREE.MeshStandardMaterial({ map: T.brick(), roughness: 0.95 }),
@@ -47,7 +47,7 @@ export function buildWorld(scene, { lowPower }) {
   floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
   floor.userData.floor = true; interactives.push(floor);
 
-  const blueMat = T.mat('#1c3a66', 4); blueMat.repeat.set(5, 4);
+  const blueMat = T.mat('#152a4c', 4); blueMat.repeat.set(5, 4);
   const mats = new THREE.Mesh(new THREE.PlaneGeometry(20, 15), new THREE.MeshStandardMaterial({ map: blueMat, roughness: 0.75 }));
   mats.rotation.x = -Math.PI / 2; mats.position.set(1, 0.012, -0.6); mats.receiveShadow = true; scene.add(mats);
   mats.userData.floor = true; interactives.push(mats);
@@ -84,8 +84,8 @@ export function buildWorld(scene, { lowPower }) {
   }
 
   // ---------- light ----------
-  scene.add(new THREE.HemisphereLight(0xffe2c0, 0x2a2018, 0.55));
-  scene.add(new THREE.AmbientLight(0xffffff, 0.12));
+  scene.add(new THREE.HemisphereLight(0xffe2c0, 0x2a2018, 0.38));
+  scene.add(new THREE.AmbientLight(0xffffff, 0.06));
   const sun = new THREE.DirectionalLight(0xffdcae, 1.9);
   sun.position.set(-16, 11, 2); sun.target.position.set(0, 0, 0);
   sun.castShadow = !lowPower;
@@ -104,7 +104,7 @@ export function buildWorld(scene, { lowPower }) {
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), bulbMat);
     bulb.position.set(x, H - 1.2, z); scene.add(bulb);
     if (i < (lowPower ? 4 : 7)) {
-      const pl = new THREE.PointLight(0xffc98a, 22, 13, 1.6);
+      const pl = new THREE.PointLight(0xffc98a, 30, 12, 1.7);
       pl.position.set(x, H - 1.3, z); scene.add(pl);
     }
   });
@@ -227,10 +227,10 @@ export function buildWorld(scene, { lowPower }) {
   const tSign = signMesh('TRAINER CORNER', 'digitized Jon', 2.8);
   tSign.position.set(8.6, 3.2, -ROOM.z + 0.03); scene.add(tSign); tag(tSign, 'trainer');
   const slot = signMesh('TRAINER SLOT', 'waiting on the jab take', 1.6, '#1b1b1b', '#ffb340', '#ffb340');
-  slot.position.set(6.7, 1.0, -4.3); slot.rotation.y = -0.5; scene.add(slot); tag(slot, 'trainer');
+  slot.position.set(10.6, 1.0, -4.2); slot.rotation.y = -0.9; scene.add(slot); tag(slot, 'trainer');
   const slotStand = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.7), M.metal);
-  slotStand.position.set(6.7, 0.35, -4.32); scene.add(slotStand);
-  circle(8.4, -6, 0.6); circle(6.7, -4.3, 0.3);
+  slotStand.position.set(10.62, 0.35, -4.22); scene.add(slotStand);
+  circle(8.4, -6, 0.6); circle(10.6, -4.2, 0.3);
 
   // ---------- technique school chalkboard ----------
   const board = new THREE.Group(); board.position.set(ROOM.x - 0.06, 1.9, 0.9); board.rotation.y = -Math.PI / 2; scene.add(board);

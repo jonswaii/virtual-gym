@@ -6,6 +6,7 @@
   --body:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 }
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden;background:#2a1e16;color:var(--ink);font:16px/1.45 var(--body);
   -webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
 canvas#gl{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:block;touch-action:none;cursor:grab}
@@ -120,7 +121,7 @@ body.touch #lessonbar{bottom:calc(env(safe-area-inset-bottom,0px) + 160px)}
 #fade{position:fixed;inset:0;background:#120d0a;opacity:0;pointer-events:none;transition:opacity .22s;z-index:7}
 #fade.on{opacity:1}
 
-#nogl{position:fixed;inset:0;z-index:9;overflow:auto;padding:40px 20px;
+#nogl{position:fixed;inset:0;z-index:4;overflow:auto;padding:40px 20px;
   background:repeating-linear-gradient(0deg,#5a2f22 0 26px,#3a2219 26px 30px),#5a2f22}
 #nogl h1{font:400 44px/1 var(--head);margin:0 0 12px}
 #nogl p{max-width:36em}

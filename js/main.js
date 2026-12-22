@@ -12,31 +12,36 @@ const touch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in windo
 if (touch) document.body.classList.add('touch');
 const lowPower = touch || (navigator.hardwareConcurrency || 8) <= 4;
 
+const SPOTS = [['bags', 'Bag Row'], ['ring', 'Ring'], ['trainer', 'Trainer'], ['school', 'Technique'], ['gear', 'Gear'], ['lingo', 'Lingo'], ['timer', 'Timer'], ['log', 'Progress'], ['people', 'Out There']];
+
 // ---------- renderer ----------
-let renderer;
+// If WebGL can't start, everything below still works as plain panels.
+let renderer = null, scene, camera, world = null, trainer = null, controls = null;
 try {
+  const probe = document.createElement('canvas');
+  if (!(probe.getContext('webgl2') || probe.getContext('webgl'))) throw new Error('no webgl');
   renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: !lowPower, powerPreference: 'high-performance' });
-} catch (e) {
-  showNoGL(); throw e;
-}
-renderer.setPixelRatio(Math.min(devicePixelRatio, lowPower ? 1.5 : 2));
-renderer.setSize(innerWidth, innerHeight);
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
-renderer.shadowMap.enabled = !lowPower;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(touch ? 72 : 66, innerWidth / innerHeight, 0.05, 80);
-const world = buildWorld(scene, { lowPower });
-const trainer = createTrainer(scene, world.trainerSpot);
-const controls = createControls(camera, renderer.domElement, { colliders: world.colliders, bounds: ROOM, onTap });
-
-addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setPixelRatio(Math.min(devicePixelRatio, lowPower ? 1.5 : 2));
   renderer.setSize(innerWidth, innerHeight);
-});
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = !lowPower;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(touch ? 72 : 66, innerWidth / innerHeight, 0.05, 80);
+  world = buildWorld(scene, { lowPower });
+  trainer = createTrainer(scene, world.trainerSpot);
+  controls = createControls(camera, renderer.domElement, { colliders: world.colliders, bounds: ROOM, onTap });
+  addEventListener('resize', () => {
+    camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+  });
+} catch (e) {
+  console.warn('3D gym could not start:', e);
+  renderer = null;
+}
 
 // ---------- timer ----------
 const timer = createTimer(drawTimer, () => logRound());
@@ -44,7 +49,7 @@ function drawTimer(st) {
   const label = st.phase === 'ready' ? 'ROUND TIMER' : st.phase === 'done' ? 'TIME' : `${st.phase === 'rest' ? 'REST' : 'ROUND ' + st.round}  /  ${st.rounds}`;
   const color = st.phase === 'rest' ? '#5cc8ff' : st.phase === 'done' ? '#7ef0ad' : '#ff3b2e';
   const text = fmt(Math.max(0, Math.ceil(st.left)));
-  if (text + label !== drawTimer.last) { world.timerFace.draw(text, label, color); drawTimer.last = text + label; }
+  if (world && text + label !== drawTimer.last) { world.timerFace.draw(text, label, color); drawTimer.last = text + label; }
   const hud = $('hud-timer');
   hud.hidden = st.phase === 'ready';
   hud.className = st.phase;
@@ -76,6 +81,7 @@ function onTap(x, y) {
 }
 
 function jumpTo(zone, after) {
+  if (!controls) { after?.(); return; }
   const z = ZONES[zone];
   const d = Math.hypot(controls.state.x - z.stand[0], controls.state.z - z.stand[1]);
   if (d < 3.2) { controls.faceTo(z.look); after?.(); return; }
@@ -88,13 +94,13 @@ function jumpTo(zone, after) {
 }
 
 // ---------- spot buttons ----------
-const SPOTS = [['bags', 'Bag Row'], ['ring', 'Ring'], ['trainer', 'Trainer'], ['school', 'Technique'], ['gear', 'Gear'], ['lingo', 'Lingo'], ['timer', 'Timer'], ['log', 'Progress'], ['people', 'Out There']];
 $('spots').innerHTML = SPOTS.map(([id, n]) => `<button data-z="${id}">${n}</button>`).join('');
 $('spots').addEventListener('click', e => { const b = e.target.closest('button'); if (b) openZone(b.dataset.z, { walk: true }); });
 
 // ---------- proximity prompt ----------
 let nearZone = null;
 function checkNear() {
+  if (!controls) return;
   const me = controls.state;
   let best = null, bd = 2.4;
   for (const [id, z] of Object.entries(ZONES)) {
@@ -121,7 +127,7 @@ let panelZone = null;
 function openZone(zone, { walk = false } = {}) {
   if (!zone) return;
   const show = () => openPanel(zone);
-  if (walk) jumpTo(zone, show); else { controls.faceTo(ZONES[zone].look); show(); }
+  if (walk || !controls) jumpTo(zone, show); else { controls.faceTo(ZONES[zone].look); show(); }
 }
 function openPanel(zone) {
   panelZone = zone;
@@ -222,7 +228,7 @@ const startPreset = (r, w, s) => { timer.set({ rounds: r, work: w, rest: s }); t
 const BIND = {
   bags: el => el.querySelectorAll('[data-session]').forEach(b => b.onclick = () => {
     const s = SESSIONS.find(x => x.id === b.dataset.session); startPreset(s.rounds, s.work, s.rest); closePanel();
-    controls.faceTo(ZONES.bags.look);
+    controls?.faceTo(ZONES.bags.look);
   }),
   ring: el => { bindLessons(el); bindPresets(el, true); },
   trainer: el => bindLessons(el),
@@ -273,7 +279,7 @@ function openLesson(id) {
 async function setMode(m) {
   if (!lesson) return;
   for (const b of $('lb-modes').children) b.setAttribute('aria-pressed', String(b.dataset.mode === m));
-  const ok = await trainer.play(lesson, m);
+  const ok = trainer ? await trainer.play(lesson, m) : false;
   const status = $('lb-status');
   if (!ok) {
     const cues = lesson.cues.filter(c => !c.slot).map(c => c.text);
@@ -283,14 +289,14 @@ async function setMode(m) {
     status.textContent = m === 'full' ? 'Full speed.' : m === 'slow' ? 'Slow motion, made from the full-speed take.' : 'Breakdown. Stops on each cue.';
   }
 }
-function closeLesson() { $('lessonbar').hidden = true; trainer.stop(); lesson = null; $('callouts').innerHTML = ''; }
+function closeLesson() { $('lessonbar').hidden = true; trainer?.stop(); lesson = null; $('callouts').innerHTML = ''; }
 
 // cue callouts pinned to the body
 const v = new THREE.Vector3();
 let calloutKey = '';
 function drawCallouts() {
   const box = $('callouts');
-  const cue = lesson && trainer.activeCue;
+  const cue = lesson && trainer?.activeCue;
   if (!cue) { if (calloutKey) { box.innerHTML = ''; calloutKey = ''; } return; }
   const p = trainer.jointWorld(cue.joint || 'chest'); if (!p) return;
   v.copy(p).project(camera);
@@ -305,7 +311,7 @@ function drawCallouts() {
 function showNoGL() {
   $('nogl').hidden = false;
   $('nogl-spots').innerHTML = SPOTS.map(([id, n]) => `<button data-z="${id}">${n}</button>`).join('');
-  $('nogl-spots').onclick = e => { const b = e.target.closest('button'); if (b) { $('nogl').style.zIndex = 5; openPanel(b.dataset.z); } };
+  $('nogl-spots').onclick = e => { const b = e.target.closest('button'); if (b) openPanel(b.dataset.z); };
 }
 
 // ---------- hint ----------
@@ -313,24 +319,28 @@ $('hint').textContent = touch ? 'Left stick to walk · drag to look · tap anyth
 const hideHint = () => $('hint').classList.add('gone');
 setTimeout(hideHint, 6500);
 addEventListener('keydown', hideHint, { once: true });
-renderer.domElement.addEventListener('pointerdown', () => setTimeout(hideHint, 1500), { once: true });
+$('gl').addEventListener('pointerdown', () => setTimeout(hideHint, 1500), { once: true });
 
 // Deep links: /#bags, /#ring, /#trainer ...
 if (location.hash && ZONES[location.hash.slice(1)]) setTimeout(() => openZone(location.hash.slice(1), { walk: true }), 300);
 
 // ---------- loop ----------
-const clock = new THREE.Clock();
-let t = 0;
-renderer.setAnimationLoop(() => {
-  const dt = Math.min(clock.getDelta(), 0.05); t += dt;
-  controls.update(dt);
-  world.update(dt, t);
-  trainer.update(dt, t);
-  timer.tick();
-  checkNear();
-  drawCallouts();
-  renderer.render(scene, camera);
-});
-// face the ring on load
-controls.goTo([0, 7.4], [0, 1.6, -1.5], 0.001);
+if (renderer) {
+  const clock = new THREE.Clock();
+  let t = 0;
+  renderer.setAnimationLoop(() => {
+    const dt = Math.min(clock.getDelta(), 0.05); t += dt;
+    controls.update(dt);
+    world.update(dt, t);
+    trainer.update(dt, t);
+    timer.tick();
+    checkNear();
+    drawCallouts();
+    renderer.render(scene, camera);
+  });
+  controls.goTo([0, 7.4], [0, 1.6, -1.5], 0.001); // face the ring on load
+} else {
+  showNoGL();
+  setInterval(() => timer.tick(), 200);
+}
 window.__gym = { controls, openZone, timer, trainer, camera };
