@@ -307,3 +307,12 @@ export function scuff() {
   }
   return tex(c);
 }
+
+// Ink on a tee: two lines on a clear background.
+export function printText(top, bottom, ink) {
+  const [c, g] = canvas(256, 128);
+  g.textAlign = 'center'; g.fillStyle = ink;
+  g.font = 'bold 44px "Noto Sans Thai","Thonburi","Leelawadee UI",Tahoma,sans-serif'; g.fillText(top, 128, 54);
+  g.font = '34px Impact,"Arial Black",sans-serif'; g.fillText(bottom, 128, 104);
+  return tex(c);
+}

@@ -4,7 +4,8 @@ import { createControls } from './controls.js';
 import { createTrainer } from './trainer.js';
 import { createTimer, fmt, thud } from './timer.js';
 import { logRound, stats, resetProgress } from './progress.js';
-import { LESSONS, SESSIONS, LINGO, GEAR, STORE, HOUSE, SLOT } from './data.js';
+import { LESSONS, SESSIONS, LINGO, GEAR, STORE, HOUSE, MERCH, SLOT } from './data.js';
+import { merchArt } from './merch.js';
 import { startAmbience, setSound, soundOn } from './sound.js';
 
 const $ = id => document.getElementById(id);
@@ -13,7 +14,7 @@ const touch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in windo
 if (touch) document.body.classList.add('touch');
 const lowPower = touch || (navigator.hardwareConcurrency || 8) <= 4;
 
-const SPOTS = [['bags', 'Bag Row'], ['ring', 'Ring'], ['trainer', 'Trainer'], ['school', 'Technique'], ['gear', 'Gear'], ['lingo', 'Lingo'], ['timer', 'Timer'], ['log', 'Progress'], ['people', 'Out There']];
+const SPOTS = [['bags', 'Bag Row'], ['ring', 'Ring'], ['trainer', 'Trainer'], ['school', 'Technique'], ['gear', 'Store'], ['lingo', 'Lingo'], ['timer', 'Timer'], ['log', 'Progress'], ['people', 'Out There']];
 
 // ---------- renderer ----------
 // If WebGL can't start, everything below still works as plain panels.
@@ -143,6 +144,7 @@ function openPanel(zone) {
   panelZone = zone;
   $('panel-title').textContent = ZONES[zone].name;
   $('panel-body').innerHTML = PANELS[zone]();
+  $('panel').classList.toggle('wide', zone === 'gear');
   $('panel').hidden = false;
   $('prompt').hidden = true;
   $('panel-body').scrollTop = 0;
@@ -183,16 +185,7 @@ const PANELS = {
   school: () => `
     <p>Correct mechanics first. Every lesson plays three ways: full speed, slow motion, and a breakdown that calls out the mechanics on the body.</p>
     ${LESSONS.map(lessonRow).join('')}`,
-  gear: () => {
-    const live = GEAR.some(g => g.aff);
-    return `
-    <p>What we train in. Real gear from fighter brands, sold and shipped by ${esc(STORE.name)}.</p>
-    <div class="card house"><b>${esc(HOUSE.name)}</b><span>${esc(HOUSE.note)}</span></div>
-    <div class="grid">${GEAR.map(g => g.name
-      ? `<a class="card shop" href="${esc(g.aff || g.url)}" target="_blank" rel="${g.aff ? 'sponsored ' : ''}noopener"><span class="kind">${esc(g.kind)}</span><b>${esc(g.name)}</b><span class="go">See it at ${esc(STORE.name)} \u2197</span></a>`
-      : `<div class="card"><span class="kind">${esc(g.kind)}</span><span class="tag">Coming soon</span></div>`).join('')}</div>
-    <p class="fine">Prices and stock are on ${esc(STORE.name)}\u2019s site.${live ? ' Some links earn the gym a small cut, at no extra cost to you.' : ''}</p>`;
-  },
+  gear: () => storeGrid('all'),
   lingo: () => `
     <p>Fight talk, so you know what people mean in the gym.</p>
     <input type="search" id="lingo-q" placeholder="Search a word" aria-label="Search the lingo">
@@ -225,6 +218,76 @@ const PANELS = {
     <div class="row"><div><b>Partners</b><span>sparring and training partners nearby</span></div><span class="tag">later</span></div>`,
 };
 
+// ---------- the store (gear wall) ----------
+// Fight gear is real stock at MMA Warehouse; Buy opens their page.
+// Merch is mockups until the Fourthwall products exist.
+const link = g => g.aff || g.url;
+const FILTERS = [['all', 'All'], ['gear', 'Fight gear'], ['merch', 'Gym merch']];
+function storeGrid(filter) {
+  const gear = filter !== 'merch' ? GEAR.map((g, i) => `
+    <button class="prod" data-gear="${i}">
+      <span class="ph"><img src="${esc(g.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('noimg');this.remove()"><em>${esc(g.kind)}</em></span>
+      <span class="brand">${esc(g.brand)}</span><b>${esc(g.name)}</b>
+      <span class="price">${esc(g.price)} <small>at ${esc(STORE.name)}</small></span>
+    </button>`).join('') : '';
+  const merch = filter !== 'gear' ? MERCH.items.map(m => `
+    <button class="prod" data-merch="${m.id}">
+      <span class="ph merch">${merchArt(m, MERCH.print)}</span>
+      <span class="brand">Gym merch</span><b>${esc(m.name)}</b>
+      <span class="price soon">${m.url ? 'Printed when you order' : 'Not on sale yet'}</span>
+    </button>`).join('') : '';
+  const live = GEAR.some(g => g.aff);
+  return `
+    <div class="chips" role="tablist">${FILTERS.map(([id, n]) => `<button role="tab" aria-selected="${id === filter}" data-filter="${id}">${n}</button>`).join('')}</div>
+    ${filter !== 'merch' ? `<div class="house"><b>${esc(HOUSE.name)}</b><span>${esc(HOUSE.note)}</span></div>` : ''}
+    <div class="shop">${gear}${merch}</div>
+    <p class="fine">Fight gear ships from ${esc(STORE.name)}. Prices are theirs as of ${esc(STORE.checked)}; their page has today\u2019s price and stock.${live ? ' Some links earn the gym a small cut, at no extra cost to you.' : ''} Gym merch is printed on demand.</p>`;
+}
+function gearDetail(i) {
+  const g = GEAR[i];
+  return `
+    <button class="back" data-back>\u2190 Store</button>
+    <div class="pdp">
+      <div class="ph big"><img src="${esc(g.img)}" alt="${esc(g.name)}" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('noimg');this.remove()"><em>${esc(g.kind)}</em></div>
+      <div>
+        <span class="brand">${esc(g.brand)}</span>
+        <h3 class="pname">${esc(g.name)}</h3>
+        <p class="price">${esc(g.price)} <small>${esc(STORE.name)} price, ${esc(STORE.checked)}</small></p>
+        <div class="opt"><span>Sizes</span>${g.sizes.map(z => `<i>${esc(z)}</i>`).join('')}</div>
+        <div class="opt"><span>Colors</span>${g.colors.map(c => `<i>${esc(c)}</i>`).join('')}</div>
+        <a class="btn buy" href="${esc(link(g))}" target="_blank" rel="${g.aff ? 'sponsored ' : ''}noopener">Buy at ${esc(STORE.name)} \u2197</a>
+        <p class="fine">You pick size and color and check out on ${esc(STORE.name)}. They ship it and handle returns.</p>
+      </div>
+    </div>`;
+}
+function merchDetail(id) {
+  const m = MERCH.items.find(x => x.id === id);
+  return `
+    <button class="back" data-back>\u2190 Store</button>
+    <div class="pdp">
+      <div class="ph big merch">${merchArt(m, MERCH.print)}</div>
+      <div>
+        <span class="brand">Gym merch</span>
+        <h3 class="pname">${esc(m.name)}</h3>
+        <p class="price soon">${m.url ? 'Printed when you order' : 'Not on sale yet'}</p>
+        <div class="opt"><span>Sizes</span>${m.sizes.map(z => `<i>${esc(z)}</i>`).join('')}</div>
+        <p class="fine">On a ${esc(m.blank)}. Printed on demand, so nothing sits in a warehouse.</p>
+        ${m.url ? `<a class="btn buy" href="${esc(m.url)}" target="_blank" rel="noopener">Buy</a>` : `<button class="btn buy" disabled>Coming soon</button>`}
+      </div>
+    </div>`;
+}
+function bindStore(el) {
+  el.onclick = e => {
+    const f = e.target.closest('[data-filter]'), gi = e.target.closest('[data-gear]'), mi = e.target.closest('[data-merch]'), back = e.target.closest('[data-back]');
+    if (f) el.innerHTML = storeGrid(f.dataset.filter);
+    else if (gi) el.innerHTML = gearDetail(+gi.dataset.gear);
+    else if (mi) el.innerHTML = merchDetail(mi.dataset.merch);
+    else if (back) el.innerHTML = storeGrid('all');
+    else return;
+    el.scrollTop = 0;
+  };
+}
+
 function lingoList(q) {
   q = q.trim().toLowerCase();
   return LINGO.filter(([t, d]) => !q || t.toLowerCase().includes(q) || d.toLowerCase().includes(q))
@@ -243,6 +306,7 @@ function renderTimerLive() {
 
 const startPreset = (r, w, s) => { timer.set({ rounds: r, work: w, rest: s }); timer.start(); };
 const BIND = {
+  gear: el => bindStore(el),
   bags: el => el.querySelectorAll('[data-session]').forEach(b => b.onclick = () => {
     const s = SESSIONS.find(x => x.id === b.dataset.session); startPreset(s.rounds, s.work, s.rest); closePanel();
     controls?.faceTo(ZONES.bags.look);

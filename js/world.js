@@ -13,7 +13,7 @@ export const ZONES = {
   ring:    { name: 'Ring',             stand: [0, 3.4],     look: [0, 1.4, -1.5] },
   trainer: { name: 'Trainer Corner',   stand: [6.9, -3.4],  look: [8.4, 1.25, -6] },
   school:  { name: 'Technique School', stand: [8.4, 0.9],   look: [11.9, 1.9, 0.9] },
-  gear:    { name: 'Gear Wall',        stand: [-6.4, -5.6], look: [-6.4, 1.7, -8.9] },
+  gear:    { name: 'The Store',         stand: [-6.4, -5.6], look: [-6.4, 1.7, -8.9] },
   lingo:   { name: 'The Lingo',        stand: [9.4, 5.2],   look: [11.9, 1.7, 5.2] },
   timer:   { name: 'Round Timer',      stand: [3.4, 3.2],   look: [4.8, 3.3, -8.9] },
   log:     { name: 'Sign-in Sheet',    stand: [3.4, 6.6],   look: [3.4, 1.5, 8.9] },
@@ -297,9 +297,18 @@ export function buildWorld(scene, { lowPower }) {
   // ---------- gear wall ----------
   const peg = new THREE.Mesh(new THREE.PlaneGeometry(5, 2.6), new THREE.MeshStandardMaterial({ map: pegboard(), roughness: 0.9 }));
   peg.position.set(-6.4, 1.75, -ROOM.z + 0.03); scene.add(peg); tag(peg, 'gear');
-  const gearSign = signMesh('GEAR', 'what we train in', 1.8);
+  const gearSign = signMesh('STORE', 'fight gear + gym merch', 1.8);
   gearSign.position.set(-6.4, 3.45, -ROOM.z + 0.03); scene.add(gearSign); tag(gearSign, 'gear');
   buildGear(scene, M, tag);
+  // merch hanging on the wall next to the pegboard
+  [[-3.45, 0x141414, '#d8261b'], [-2.88, 0xe9e1cf, '#8f140e']].forEach(([x, col, ink], k) => {
+    const tee = new THREE.Mesh(new THREE.ShapeGeometry(teeShape()), new THREE.MeshStandardMaterial({ color: col, roughness: 0.95 }));
+    tee.position.set(x, 1.45 + k * 0.05, -ROOM.z + 0.04); tee.scale.setScalar(0.0032); scene.add(tee); tag(tee, 'gear');
+    const pr = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.18), new THREE.MeshBasicMaterial({ map: T.printText('มวยไทย', 'VIRTUAL GYM', ink), transparent: true, depthWrite: false }));
+    pr.position.set(x, 1.45 + k * 0.05 + 0.12, -ROOM.z + 0.045); scene.add(pr); tag(pr, 'gear');
+    const hook = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.006, 6, 16, Math.PI), M.metal);
+    hook.position.set(x, 1.45 + k * 0.05 + 0.37, -ROOM.z + 0.05); scene.add(hook);
+  });
 
   // ---------- banner + round timer on the back wall ----------
   const ban = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 1.3), new THREE.MeshStandardMaterial({ map: T.banner(), roughness: 0.95, side: THREE.DoubleSide }));
@@ -312,7 +321,7 @@ export function buildWorld(scene, { lowPower }) {
   // flags
   [[-3.6, 0xa51931], [3.6, 0x2d2a4a]].forEach(([x], i) => {
     const f = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.7), new THREE.MeshStandardMaterial({ map: thaiFlag(), side: THREE.DoubleSide, roughness: 0.9 }));
-    f.position.set(x * 1.75, 4.0, -ROOM.z + 0.06); scene.add(f);
+    f.position.set(x * 1.75, 4.5, -ROOM.z + 0.06); scene.add(f);
   });
 
   // ---------- front wall: door, sign-in sheet, "out there" door ----------
@@ -515,4 +524,12 @@ function bottle(color) {
   const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.03, 0.04, 10), new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.5 }));
   cap.position.y = 0.22; g.add(cap);
   return g;
+}
+
+// a tee outline, centered, in 240-unit space (scaled down where it's used)
+function teeShape() {
+  const p = [[70, 30], [105, 18], [120, 26], [135, 18], [170, 30], [205, 70], [180, 92], [165, 80], [165, 210], [75, 210], [75, 80], [60, 92], [35, 70]];
+  const sh = new THREE.Shape();
+  p.forEach(([x, y], i) => { const X = x - 120, Y = 115 - y; i ? sh.lineTo(X, Y) : sh.moveTo(X, Y); });
+  sh.closePath(); return sh;
 }

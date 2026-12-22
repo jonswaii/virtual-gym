@@ -92,24 +92,64 @@ export const LINGO = [
   ['Mongkol', 'Headband worn into the ring for the wai kru.'],
 ];
 
-// Gear wall. Real products only, each linking to its real page.
-// Prices aren't shown here; the store's page has the live price.
+// Gear wall = the gym's store. Holds no stock.
 //
-// `aff` is the affiliate link slot. Leave it '' until the MMA Warehouse
-// affiliate account is approved, then paste the tracked link from their
-// dashboard. The wall uses `aff` when it's filled, else the plain page.
-// Checked Dec 22, 2026 against mmawarehouse.com.
-export const STORE = { name: 'MMA Warehouse', url: 'https://www.mmawarehouse.com/' };
+// FIGHT GEAR: real products sold and shipped by MMA Warehouse. Buy opens
+// their product page. `aff` is the affiliate link slot: leave it '' until
+// the MMA Warehouse affiliate account is approved, then paste the tracked
+// link from their dashboard. The store uses `aff` when it's filled.
+// Names, sizes, colors, photos and prices were read off each product page
+// on `checked`. Prices are MMA Warehouse's, shown with that date; their
+// page has the live price. Photos load from MMA Warehouse's own site.
+export const STORE = { name: 'MMA Warehouse', url: 'https://www.mmawarehouse.com/', checked: 'Dec 22, 2026' };
+const IMG = 'https://www.mmawarehouse.com/cdn/shop/files/';
 export const GEAR = [
-  { kind: 'Gloves', name: 'Fairtex BGV1 Muay Thai Gloves', url: 'https://www.mmawarehouse.com/products/fairtex-bgv1-boxing-gloves', aff: '' },
-  { kind: 'Gloves', name: 'YOKKAO \u2018Institution\u2019 Muay Thai Gloves', url: 'https://www.mmawarehouse.com/products/yokkao-institution-boxing-gloves', aff: '' },
-  { kind: 'Hand wraps', name: 'Fairtex HW2 Elastic Cotton Hand Wraps', url: 'https://www.mmawarehouse.com/products/fairtex-hw2-elastic-cotton-hand-wraps', aff: '' },
-  { kind: 'Shin guards', name: 'Fairtex SP5 Muay Thai Shin Guards', url: 'https://www.mmawarehouse.com/products/fairtex-sp5-muay-thai-shin-pads', aff: '' },
-  { kind: 'Mouthguard', name: 'YOKKAO Boxing Mouth Guard', url: 'https://www.mmawarehouse.com/products/yokkao-mouth-guard', aff: '' },
-  { kind: 'Headgear', name: 'Fairtex HG10 Super Sparring Headgear', url: 'https://www.mmawarehouse.com/products/fairtex-hg10-super-sparring-headguard', aff: '' },
-  { kind: 'Thai shorts', name: 'Fairtex Green Fade Slim Cut Muay Thai Shorts', url: 'https://www.mmawarehouse.com/products/fairtex-bs1906-muay-thai-shorts', aff: '' },
-  { kind: 'Jump rope', name: null }, // no checked product yet
+  { kind: 'Gloves', brand: 'Fairtex', name: 'Fairtex BGV1 Muay Thai Gloves', price: '$139.99',
+    sizes: ['12oz', '14oz', '16oz', '18oz'], colors: ['Black', 'Red', 'White', 'Blue', 'Dark Cloud'],
+    img: IMG + 'fairtex-bgv1-universal-boxing-gloves-224047.jpg?v=1766381901&width=600',
+    url: 'https://www.mmawarehouse.com/products/fairtex-bgv1-boxing-gloves', aff: '' },
+  { kind: 'Gloves', brand: 'YOKKAO', name: 'YOKKAO \u2018Institution\u2019 Muay Thai Gloves', price: '$127.49\u2013$164.99',
+    sizes: ['12oz', '14oz', '16oz'], colors: ['Black', 'Blue', 'Red', 'White'],
+    img: IMG + 'yokkao-institution-muay-thai-gloves-4604681.jpg?v=1768217433&width=600',
+    url: 'https://www.mmawarehouse.com/products/yokkao-institution-boxing-gloves', aff: '' },
+  { kind: 'Hand wraps', brand: 'Fairtex', name: 'Fairtex HW2 Elastic Cotton Hand Wraps', price: '$19.99',
+    sizes: ['120 in', '180 in'], colors: ['Black', 'Red'],
+    img: IMG + 'fairtex-hw2-elastic-cotton-hand-wraps-blackred-120180-322336.jpg?v=1739830511&width=600',
+    url: 'https://www.mmawarehouse.com/products/fairtex-hw2-elastic-cotton-hand-wraps', aff: '' },
+  { kind: 'Shin guards', brand: 'Fairtex', name: 'Fairtex SP5 Muay Thai Shin Guards', price: '$105.99',
+    sizes: ['S', 'M', 'L', 'XL'], colors: ['Black', 'Red', 'White', 'Blue'],
+    img: IMG + 'fairtex-sp5-muay-thai-shin-pads-397287.jpg?v=1740034456&width=600',
+    url: 'https://www.mmawarehouse.com/products/fairtex-sp5-muay-thai-shin-pads', aff: '' },
+  { kind: 'Headgear', brand: 'Fairtex', name: 'Fairtex HG10 Super Sparring Headgear', price: '$125.99',
+    sizes: ['M', 'L', 'XL'], colors: ['Black', 'Black/White'],
+    img: IMG + 'fairtex-hg10-super-sparring-headgear-black-225722.jpg?v=1739830492&width=600',
+    url: 'https://www.mmawarehouse.com/products/fairtex-hg10-super-sparring-headguard', aff: '' },
+  { kind: 'Mouthguard', brand: 'YOKKAO', name: 'YOKKAO Boxing Mouth Guard', price: '$19.95',
+    sizes: ['Adult'], colors: ['Yellow'],
+    img: IMG + 'yokkao-boxing-mouth-guard-9859362.jpg?v=1776420734&width=600',
+    url: 'https://www.mmawarehouse.com/products/yokkao-mouth-guard', aff: '' },
+  { kind: 'Thai shorts', brand: 'Fairtex', name: 'Fairtex Green Fade Slim Cut Muay Thai Shorts', price: '$41.99\u2013$59.99',
+    sizes: ['XS', 'S', 'M', 'L'], colors: ['Green Fade'],
+    img: IMG + 'fairtex-green-fade-slim-cut-muay-thai-shorts-605245.jpg?v=1740034597&width=600',
+    url: 'https://www.mmawarehouse.com/products/fairtex-bs1906-muay-thai-shorts', aff: '' },
 ];
 
-// The house line. Goes first on the wall once it's real.
+// GYM MERCH: printed on demand by Fourthwall when someone orders, so no
+// stock. These are design mockups only. Nothing exists in Fourthwall yet,
+// so there's no price and no Buy until the products are made. When they
+// are, put each product's Fourthwall page in `url`.
+// `print` is the name printed on the merch. Virtual Gym is a working title.
+export const MERCH = {
+  print: 'VIRTUAL GYM',
+  items: [
+    { id: 'tee', kind: 'Tee', name: 'Gym Tee', blank: 'Comfort Colors 1717 heavyweight tee', look: 'tee',
+      garment: '#141414', ink: '#d8261b', sizes: ['S', 'M', 'L', 'XL', '2XL', '3XL', '4XL'], url: '' },
+    { id: 'tee-bone', kind: 'Tee', name: 'Ring Tee', blank: 'Comfort Colors 1717 heavyweight tee', look: 'tee',
+      garment: '#e9e1cf', ink: '#8f140e', sizes: ['S', 'M', 'L', 'XL', '2XL', '3XL', '4XL'], url: '' },
+    { id: 'hoodie', kind: 'Hoodie', name: 'Gym Hoodie', blank: 'Cotton Heritage M2580 premium hoodie', look: 'hoodie',
+      garment: '#141414', ink: '#e8bc4a', sizes: ['S', 'M', 'L', 'XL', '2XL', '3XL'], url: '' },
+  ],
+};
+
+// The house glove line. Gets the top spot once it's real.
 export const HOUSE = { name: 'NOBODY', note: 'Our own glove line. Coming.' };

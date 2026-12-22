@@ -16,14 +16,14 @@ No hero page. Everything is drawn in code, and three.js is bundled in
 | Ring | how to spar + sparring rounds |
 | Trainer Corner (back right) | the trainer slot and the status of every take |
 | Chalkboard (right wall) | Technique School: jab, cross, hook, sweep kick, how to spar |
-| Gear Wall (back left) | gear, all "coming soon" until it's real |
+| The Store (back left) | fight gear sold and shipped by MMA Warehouse (affiliate links), plus gym merch printed on demand by Fourthwall. Holds no stock. Edit it in `js/data.js` (GEAR, MERCH) |
 | Lingo poster (right wall, front) | the glossary |
 | Round timer (back wall) | timer controls |
 | Sign-in sheet (by the door) | progress, kept on the device |
 | Out There door | friends, competition, local gyms, later |
 
 ## Where to edit
-- All words: `js/data.js` (lessons, cues, sessions, lingo, gear).
+- All words: `js/data.js` (lessons, cues, sessions, lingo, store gear and merch).
 - Coaching cues are Jon's words only. Anything marked as a slot is his to fill.
 - The room and props: `js/world.js`. Surfaces are painted in `js/textures.js`.
 
