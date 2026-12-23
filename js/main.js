@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { buildWorld, ZONES, ROOM } from './world.js';
 import { createControls } from './controls.js';
 import { createTrainer } from './trainer.js';
-import { createTimer, fmt, thud } from './timer.js';
+import { createTimer, fmt, thud, bindTimerPanel, updateTimerPanel } from './timer.js';
 import { logRound, stats, resetProgress } from './progress.js';
 import { LESSONS, SESSIONS, LINGO, GEAR, SLOT } from './data.js';
 
@@ -53,7 +53,8 @@ function drawTimer(st) {
   const hud = $('hud-timer');
   hud.hidden = st.phase === 'ready';
   hud.className = st.phase;
-  hud.innerHTML = `${text}<small>${st.phase === 'done' ? 'DONE. GOOD WORK.' : label}${st.running || st.phase === 'done' ? '' : ' · PAUSED'}</small>`;
+  const hudText = `${text}<small>${st.phase === 'done' ? 'DONE. GOOD WORK.' : label}${st.running || st.phase === 'done' || st.phase === 'ready' ? '' : ' · PAUSED'}</small>`;
+  if (hudText !== drawTimer.hudLast) { hud.innerHTML = hudText; drawTimer.hudLast = hudText; }
   if (panelZone === 'timer') renderTimerLive();
 }
 $('hud-timer').addEventListener('click', () => openZone('timer'));
@@ -116,9 +117,10 @@ function checkNear() {
 }
 $('prompt').addEventListener('click', () => nearZone && openZone(nearZone));
 addEventListener('keydown', e => {
-  if (e.target.closest && e.target.closest('input')) return;
+  if (e.code === 'Escape') { if (!$('panel').hidden) closePanel(); else closeLesson(); return; }
+  // Leave native keyboard activation and editing alone when a control has focus.
+  if (e.target.closest && e.target.closest('input,textarea,select,button,a,[contenteditable]')) return;
   if ((e.code === 'KeyE' || e.code === 'Enter') && nearZone && !e.repeat) openZone(nearZone);
-  if (e.code === 'Escape') { if (!$('panel').hidden) closePanel(); else closeLesson(); }
   if (e.code === 'Space' && !e.repeat) { if (timer.st.phase !== 'ready' && timer.st.phase !== 'done') { e.preventDefault(); timer.st.running ? timer.pause() : timer.start(); } }
 });
 
@@ -180,7 +182,10 @@ const PANELS = {
     <p>Fight talk, so you know what people mean in the gym.</p>
     <input type="search" id="lingo-q" placeholder="Search a word" aria-label="Search the lingo">
     <dl class="lingo" id="lingo-list">${lingoList('')}</dl>`,
-  timer: () => `<div id="timer-live"></div>
+  timer: () => `<div id="timer-live">
+    <div class="timer-big"></div><div class="timer-sub"></div>
+    <div class="btns"><button class="btn" id="t-go" type="button">Start</button>
+      <button class="btn ghost" id="t-reset" type="button">Reset</button></div></div>
     <h3>Presets</h3>
     <div class="btns">
       <button class="btn ghost small" data-preset="3,180,60">3 × 3:00</button>
@@ -215,13 +220,7 @@ function lingoList(q) {
 }
 
 function renderTimerLive() {
-  const st = timer.st, el = $('timer-live'); if (!el) return;
-  const sub = st.phase === 'ready' ? `${st.rounds} rounds · ${fmt(st.work)} on · ${fmt(st.rest)} rest` : st.phase === 'done' ? 'Done.' : `${st.phase === 'rest' ? 'Rest' : 'Round ' + st.round} of ${st.rounds}`;
-  el.innerHTML = `<div class="timer-big">${fmt(Math.max(0, Math.ceil(st.left)))}</div><div class="timer-sub">${sub}</div>
-    <div class="btns"><button class="btn" id="t-go">${st.running ? 'Pause' : st.phase === 'ready' || st.phase === 'done' ? 'Start' : 'Resume'}</button>
-    <button class="btn ghost" id="t-reset">Reset</button></div>`;
-  $('t-go').onclick = () => (timer.st.running ? timer.pause() : timer.start());
-  $('t-reset').onclick = () => timer.reset();
+  updateTimerPanel($('timer-live'), timer.st);
 }
 
 const startPreset = (r, w, s) => { timer.set({ rounds: r, work: w, rest: s }); timer.start(); };
@@ -235,8 +234,11 @@ const BIND = {
   school: el => bindLessons(el),
   lingo: el => { const q = el.querySelector('#lingo-q'); q.oninput = () => { el.querySelector('#lingo-list').innerHTML = lingoList(q.value); }; },
   timer: el => {
-    renderTimerLive(); bindPresets(el, false);
-    const read = () => timer.set({ rounds: +$('t-r').value || 1, work: +$('t-w').value || 60, rest: +$('t-s').value || 0 });
+    bindTimerPanel(el.querySelector('#timer-live'), timer); bindPresets(el, false);
+    const read = () => {
+      timer.set({ rounds: $('t-r').valueAsNumber, work: $('t-w').valueAsNumber, rest: $('t-s').valueAsNumber });
+      $('t-r').value = timer.st.rounds; $('t-w').value = timer.st.work; $('t-s').value = timer.st.rest;
+    };
     ['t-r', 't-w', 't-s'].forEach(id => $(id).onchange = read);
   },
   log: el => { el.querySelector('#reset-progress').onclick = () => { resetProgress(); openPanel('log'); }; },
