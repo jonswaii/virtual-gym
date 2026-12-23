@@ -46,7 +46,7 @@ try {
 // ---------- timer ----------
 const timer = createTimer(drawTimer, () => logRound());
 const timerText = st => fmt(Math.max(0, Math.ceil(st.left)));
-const timerLabel = st => st.phase === 'ready' ? 'ROUND TIMER' : st.phase === 'done' ? 'TIME' : `${st.phase === 'rest' ? 'REST' : 'ROUND ' + st.round}  /  ${st.rounds}`;
+const timerLabel = st => st.phase === 'ready' ? 'ROUND TIMER' : st.phase === 'done' ? 'TIME' : st.phase === 'rest' ? `REST · ROUND ${st.round + 1} NEXT` : `ROUND ${st.round}  /  ${st.rounds}`;
 function drawTimer(st) {
   const label = timerLabel(st), text = timerText(st);
   const color = st.phase === 'rest' ? '#5cc8ff' : st.phase === 'done' ? '#7ef0ad' : '#ff3b2e';
@@ -231,7 +231,7 @@ function mountTimerLive() {
 function updateTimerLive(st) {
   if (panelZone !== 'timer' || !$('t-big')) return;
   setText($('t-big'), timerText(st));
-  setText($('t-sub'), st.phase === 'ready' ? `${st.rounds} rounds · ${fmt(st.work)} on · ${fmt(st.rest)} rest` : st.phase === 'done' ? 'Done.' : `${st.phase === 'rest' ? 'Rest' : 'Round ' + st.round} of ${st.rounds}`);
+  setText($('t-sub'), st.phase === 'ready' ? `${st.rounds} rounds · ${fmt(st.work)} on · ${fmt(st.rest)} rest` : st.phase === 'done' ? 'Done.' : st.phase === 'rest' ? `Rest. Round ${st.round + 1} of ${st.rounds} is next.` : `Round ${st.round} of ${st.rounds}`);
   setText($('t-go'), st.running ? 'Pause' : st.phase === 'ready' || st.phase === 'done' ? 'Start' : 'Resume');
   for (const [id, v] of [['t-r', st.rounds], ['t-w', st.work], ['t-s', st.rest]]) {
     const inp = $(id); if (inp && document.activeElement !== inp && +inp.value !== v) inp.value = v;
