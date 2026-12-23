@@ -44,34 +44,89 @@ export function thud() {
 
 export const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
+// Keep the live panel's control nodes mounted while the clock updates.
+export function updateTimerPanel(root, st) {
+  if (!root) return;
+  const clock = root.querySelector('.timer-big');
+  const label = root.querySelector('.timer-sub');
+  const go = root.querySelector('#t-go');
+  const sub = st.phase === 'ready'
+    ? `${st.rounds} rounds · ${fmt(st.work)} on · ${fmt(st.rest)} rest`
+    : st.phase === 'done' ? 'Done.'
+    : `${st.phase === 'rest' ? 'Rest' : 'Round ' + st.round} of ${st.rounds}`;
+  const action = st.running ? 'Pause' : st.phase === 'ready' || st.phase === 'done' ? 'Start' : 'Resume';
+  const setText = (node, text) => { if (node && node.textContent !== text) node.textContent = text; };
+  setText(clock, fmt(Math.max(0, Math.ceil(st.left))));
+  setText(label, sub);
+  setText(go, action);
+}
+
+export function bindTimerPanel(root, timer) {
+  root.querySelector('#t-go').addEventListener('click', () => {
+    if (timer.st.running) timer.pause(); else timer.start();
+  });
+  root.querySelector('#t-reset').addEventListener('click', () => timer.reset());
+  updateTimerPanel(root, timer.st);
+}
+
 export function createTimer(onChange, onDone) {
   const st = { rounds: 3, work: 180, rest: 60, round: 1, phase: 'ready', left: 180, running: false, label: '' };
   let last = 0, clapped = false;
+  const boundedInt = (value, previous, min, max) => Number.isFinite(value)
+    ? Math.max(min, Math.min(max, Math.round(value))) : previous;
 
-  function set(cfg) { Object.assign(st, cfg, { round: 1, phase: 'ready', left: cfg.work ?? st.work, running: false }); onChange(st); }
+  function set(cfg = {}) {
+    const rounds = boundedInt(cfg.rounds, st.rounds, 1, 20);
+    const work = boundedInt(cfg.work, st.work, 10, 600);
+    const rest = boundedInt(cfg.rest, st.rest, 0, 300);
+    Object.assign(st, { rounds, work, rest, round: 1, phase: 'ready', left: work, running: false });
+    last = 0; clapped = false; onChange(st);
+  }
   function start() {
+    if (st.running) return;
     audio();
-    if (st.phase === 'ready' || st.phase === 'done') { st.round = 1; st.phase = 'work'; st.left = st.work; bell(1); }
+    if (st.phase === 'ready' || st.phase === 'done') {
+      st.round = 1; st.phase = 'work'; st.left = st.work; clapped = false; bell(1);
+    }
     st.running = true; last = performance.now(); onChange(st);
   }
-  function pause() { st.running = false; onChange(st); }
+  function pause() {
+    if (!st.running) return;
+    tick(); // Account for time elapsed since the previous animation frame.
+    if (st.running) { st.running = false; onChange(st); }
+  }
   function reset() { set({}); }
 
   function tick() {
     if (!st.running) return;
-    const now = performance.now(); const dt = (now - last) / 1000; last = now;
-    st.left -= dt;
-    if (st.phase === 'work' && st.left <= 10 && !clapped) { clapped = true; clap(); }
-    if (st.left <= 0) {
+    const now = performance.now();
+    let elapsed = Math.max(0, (now - last) / 1000); last = now;
+    let bells = 0;
+    // Carry elapsed time across boundaries, including after a backgrounded tab.
+    // Emit only the latest bell instead of replaying every missed warning.
+    while (st.running && elapsed >= st.left) {
+      elapsed -= st.left;
       clapped = false;
       if (st.phase === 'work') {
         onDone?.(st.round);
-        if (st.round >= st.rounds) { st.phase = 'done'; st.running = false; st.left = 0; bell(3); }
-        else { st.phase = 'rest'; st.left = st.rest; bell(1); }
-      } else if (st.phase === 'rest') {
-        st.round += 1; st.phase = 'work'; st.left = st.work; bell(1);
+        if (st.round >= st.rounds) {
+          st.phase = 'done'; st.running = false; st.left = 0; bells = 3;
+        } else if (st.rest > 0) {
+          st.phase = 'rest'; st.left = st.rest; bells = 1;
+        } else {
+          st.round += 1; st.left = st.work; bells = 1;
+        }
+      } else {
+        st.round += 1; st.phase = 'work'; st.left = st.work; bells = 1;
       }
     }
+    let warning = false;
+    if (st.running) {
+      st.left -= elapsed;
+      if (st.phase === 'work' && st.left <= 10 && !clapped) { clapped = true; warning = true; }
+    }
+    if (bells) bell(bells);
+    if (warning) clap();
     onChange(st);
   }
   return { st, set, start, pause, reset, tick };
