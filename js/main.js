@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { buildWorld, ZONES, ROOM } from './world.js';
 import { createControls } from './controls.js';
 import { createTrainer } from './trainer.js';
-import { createTimer, fmt, thud, bindTimerPanel, updateTimerPanel } from './timer.js';
+import { createTimer, fmt, thud, bindTimerPanel, updateTimerPanel } from './timer.js?v=467d86e4';
 import { logRound, stats, resetProgress } from './progress.js';
 import { LESSONS, SESSIONS, LINGO, GEAR, SLOT } from './data.js';
 
