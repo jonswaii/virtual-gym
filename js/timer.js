@@ -44,35 +44,55 @@ export function thud() {
 
 export const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
+// onChange fires only when something on screen would change (the shown
+// second, the phase, the round, or paused/running), never every frame.
 export function createTimer(onChange, onDone) {
-  const st = { rounds: 3, work: 180, rest: 60, round: 1, phase: 'ready', left: 180, running: false, label: '' };
-  let last = 0, clapped = false;
+  const st = { rounds: 3, work: 180, rest: 60, round: 1, phase: 'ready', left: 180, running: false };
+  let last = 0, clapped = false, shown = '';
 
-  function set(cfg) { Object.assign(st, cfg, { round: 1, phase: 'ready', left: cfg.work ?? st.work, running: false }); onChange(st); }
+  const emit = (force) => {
+    const key = `${st.phase}|${st.round}|${Math.ceil(st.left)}|${st.running}|${st.rounds}|${st.work}|${st.rest}`;
+    if (force || key !== shown) { shown = key; onChange(st); }
+  };
+  function set(cfg) {
+    Object.assign(st, cfg);
+    Object.assign(st, { round: 1, phase: 'ready', left: st.work, running: false });
+    clapped = false;
+    emit(true);
+  }
   function start() {
     audio();
-    if (st.phase === 'ready' || st.phase === 'done') { st.round = 1; st.phase = 'work'; st.left = st.work; bell(1); }
-    st.running = true; last = performance.now(); onChange(st);
+    if (st.phase === 'ready' || st.phase === 'done') { st.round = 1; st.phase = 'work'; st.left = st.work; clapped = false; bell(1); }
+    st.running = true; last = performance.now(); emit(true);
   }
-  function pause() { st.running = false; onChange(st); }
+  function pause() {
+    if (!st.running) return;
+    tick(); // count the time up to the press
+    st.running = false; emit(true);
+  }
   function reset() { set({}); }
+
+  function startWork() { st.phase = 'work'; st.left += st.work; clapped = false; bell(1); }
 
   function tick() {
     if (!st.running) return;
-    const now = performance.now(); const dt = (now - last) / 1000; last = now;
+    const now = performance.now(); const dt = Math.min((now - last) / 1000, 5); last = now;
     st.left -= dt;
-    if (st.phase === 'work' && st.left <= 10 && !clapped) { clapped = true; clap(); }
-    if (st.left <= 0) {
-      clapped = false;
+    // two claps at 10 seconds left, only on rounds long enough for it to mean something
+    if (st.phase === 'work' && !clapped && st.left <= 10 && st.work > 15) { clapped = true; clap(); }
+    // carry any overshoot into the next period; loop in case a frame skipped a whole period
+    let guard = 4;
+    while (st.left <= 0 && st.running && guard--) {
       if (st.phase === 'work') {
         onDone?.(st.round);
-        if (st.round >= st.rounds) { st.phase = 'done'; st.running = false; st.left = 0; bell(3); }
-        else { st.phase = 'rest'; st.left = st.rest; bell(1); }
+        if (st.round >= st.rounds) { st.phase = 'done'; st.running = false; st.left = 0; bell(3); break; }
+        if (st.rest > 0) { st.phase = 'rest'; st.left += st.rest; bell(1); }
+        else { st.round += 1; startWork(); } // no rest: straight into the next round, one bell
       } else if (st.phase === 'rest') {
-        st.round += 1; st.phase = 'work'; st.left = st.work; bell(1);
+        st.round += 1; startWork();
       }
     }
-    onChange(st);
+    emit(false);
   }
   return { st, set, start, pause, reset, tick };
 }

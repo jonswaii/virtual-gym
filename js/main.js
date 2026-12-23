@@ -45,17 +45,22 @@ try {
 
 // ---------- timer ----------
 const timer = createTimer(drawTimer, () => logRound());
+const timerText = st => fmt(Math.max(0, Math.ceil(st.left)));
+const timerLabel = st => st.phase === 'ready' ? 'ROUND TIMER' : st.phase === 'done' ? 'TIME' : `${st.phase === 'rest' ? 'REST' : 'ROUND ' + st.round}  /  ${st.rounds}`;
 function drawTimer(st) {
-  const label = st.phase === 'ready' ? 'ROUND TIMER' : st.phase === 'done' ? 'TIME' : `${st.phase === 'rest' ? 'REST' : 'ROUND ' + st.round}  /  ${st.rounds}`;
+  const label = timerLabel(st), text = timerText(st);
   const color = st.phase === 'rest' ? '#5cc8ff' : st.phase === 'done' ? '#7ef0ad' : '#ff3b2e';
-  const text = fmt(Math.max(0, Math.ceil(st.left)));
   if (world && text + label !== drawTimer.last) { world.timerFace.draw(text, label, color); drawTimer.last = text + label; }
   const hud = $('hud-timer');
   hud.hidden = st.phase === 'ready';
   hud.className = st.phase;
-  hud.innerHTML = `${text}<small>${st.phase === 'done' ? 'DONE. GOOD WORK.' : label}${st.running || st.phase === 'done' ? '' : ' · PAUSED'}</small>`;
-  if (panelZone === 'timer') renderTimerLive();
+  setText($('hud-time'), text);
+  setText($('hud-label'), (st.phase === 'done' ? 'DONE. GOOD WORK.' : label) + (st.running || st.phase === 'done' ? '' : ' · PAUSED'));
+  updateTimerLive(st);
 }
+// Only touch the DOM when the words actually change, so buttons stay put and clicks land.
+function setText(el, t) { if (el && el.textContent !== t) el.textContent = t; }
+$('hud-timer').innerHTML = '<span id="hud-time"></span><small id="hud-label"></small>';
 $('hud-timer').addEventListener('click', () => openZone('timer'));
 
 // ---------- tapping things ----------
@@ -214,14 +219,23 @@ function lingoList(q) {
     .map(([t, d]) => `<dt>${esc(t)}</dt><dd>${esc(d)}</dd>`).join('') || '<dd>Nothing yet for that one.</dd>';
 }
 
-function renderTimerLive() {
-  const st = timer.st, el = $('timer-live'); if (!el) return;
-  const sub = st.phase === 'ready' ? `${st.rounds} rounds · ${fmt(st.work)} on · ${fmt(st.rest)} rest` : st.phase === 'done' ? 'Done.' : `${st.phase === 'rest' ? 'Rest' : 'Round ' + st.round} of ${st.rounds}`;
-  el.innerHTML = `<div class="timer-big">${fmt(Math.max(0, Math.ceil(st.left)))}</div><div class="timer-sub">${sub}</div>
-    <div class="btns"><button class="btn" id="t-go">${st.running ? 'Pause' : st.phase === 'ready' || st.phase === 'done' ? 'Start' : 'Resume'}</button>
-    <button class="btn ghost" id="t-reset">Reset</button></div>`;
-  $('t-go').onclick = () => (timer.st.running ? timer.pause() : timer.start());
-  $('t-reset').onclick = () => timer.reset();
+// Built once when the timer panel opens; after that only text changes.
+function mountTimerLive() {
+  const el = $('timer-live'); if (!el) return;
+  el.innerHTML = `<div class="timer-big" id="t-big"></div><div class="timer-sub" id="t-sub"></div>
+    <div class="btns"><button class="btn" id="t-go"></button><button class="btn ghost" id="t-reset">Reset</button></div>`;
+  $('t-go').addEventListener('click', () => (timer.st.running ? timer.pause() : timer.start()));
+  $('t-reset').addEventListener('click', () => timer.reset());
+  updateTimerLive(timer.st);
+}
+function updateTimerLive(st) {
+  if (panelZone !== 'timer' || !$('t-big')) return;
+  setText($('t-big'), timerText(st));
+  setText($('t-sub'), st.phase === 'ready' ? `${st.rounds} rounds · ${fmt(st.work)} on · ${fmt(st.rest)} rest` : st.phase === 'done' ? 'Done.' : `${st.phase === 'rest' ? 'Rest' : 'Round ' + st.round} of ${st.rounds}`);
+  setText($('t-go'), st.running ? 'Pause' : st.phase === 'ready' || st.phase === 'done' ? 'Start' : 'Resume');
+  for (const [id, v] of [['t-r', st.rounds], ['t-w', st.work], ['t-s', st.rest]]) {
+    const inp = $(id); if (inp && document.activeElement !== inp && +inp.value !== v) inp.value = v;
+  }
 }
 
 const startPreset = (r, w, s) => { timer.set({ rounds: r, work: w, rest: s }); timer.start(); };
@@ -235,8 +249,9 @@ const BIND = {
   school: el => bindLessons(el),
   lingo: el => { const q = el.querySelector('#lingo-q'); q.oninput = () => { el.querySelector('#lingo-list').innerHTML = lingoList(q.value); }; },
   timer: el => {
-    renderTimerLive(); bindPresets(el, false);
-    const read = () => timer.set({ rounds: +$('t-r').value || 1, work: +$('t-w').value || 60, rest: +$('t-s').value || 0 });
+    mountTimerLive(); bindPresets(el, false);
+    const num = (id, lo, hi, d) => { const v = Math.round(+$(id).value); return Number.isFinite(v) && $(id).value !== '' ? Math.min(hi, Math.max(lo, v)) : d; };
+    const read = () => timer.set({ rounds: num('t-r', 1, 20, 3), work: num('t-w', 5, 600, 180), rest: num('t-s', 0, 300, 60) });
     ['t-r', 't-w', 't-s'].forEach(id => $(id).onchange = read);
   },
   log: el => { el.querySelector('#reset-progress').onclick = () => { resetProgress(); openPanel('log'); }; },
@@ -245,7 +260,7 @@ function bindLessons(el) { el.querySelectorAll('[data-lesson]').forEach(b => b.o
 function bindPresets(el, close) {
   el.querySelectorAll('[data-preset]').forEach(b => b.onclick = () => {
     const [r, w, s] = b.dataset.preset.split(',').map(Number); startPreset(r, w, s);
-    if (close) closePanel(); else openPanel('timer');
+    if (close) closePanel();
   });
 }
 
